@@ -4206,6 +4206,23 @@ async function smartRefresh(opts = {}) {
 /* ════════════════════════════════════════════════════
    SECTION 9 — INIT
    ════════════════════════════════════════════════════ */
+/* Sprunglink aus der Discovery (seit 01.12.2026): #t=SYMBOL öffnet das Bearbeiten-Fenster
+   (mit Trade-Historie) des Titels. Abgleich über symbol, yahoo_symbol und twelvedata_symbol,
+   ohne Börsen-Suffix ebenfalls. Der Hash wird danach entfernt, damit ein Neuladen nicht erneut öffnet. */
+function openFromHash() {
+  const m = /^#t=([^&]+)/.exec(location.hash || "");
+  if (!m) return;
+  const want = decodeURIComponent(m[1]).trim().toUpperCase();
+  const base = (v) => String(v || "").toUpperCase().split(".")[0];
+  const keys = (t) => [t.stamm?.symbol, t.stamm?.yahoo_symbol, t.stamm?.twelvedata_symbol].filter(Boolean).map((v) => String(v).toUpperCase());
+  const hit = Store.state.tickers.find((t) => keys(t).includes(want))
+    || Store.state.tickers.find((t) => keys(t).some((k) => base(k) === base(want)));
+  history.replaceState(null, "", location.pathname + location.search);
+  if (!hit) { toast(`${want} ist nicht in der Merkliste`, "neg"); return; }
+  if (hit.user.bucket === "portfolio" && Store.state.ui.activeView !== "portfolio") switchView("portfolio");
+  openEdit(hit.id);
+}
+
 function init() {
   console.log("[init] Merkliste boot");
   // restore dark mode
@@ -4242,7 +4259,9 @@ function init() {
       console.warn("[init:sync]", err);
     }
     Render.all();
+    openFromHash();
   })();
+  window.addEventListener("hashchange", openFromHash);
   /* Auto-Refresh on load deaktiviert — manuell via ⟳ Buttons */
 }
 // ES modules are deferred — DOM is already parsed when this runs
